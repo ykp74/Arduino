@@ -58,7 +58,8 @@ void sppInit() {
     return;
   }
 
-  if ((ret = esp_spp_init(ESP_SPP_MODE_CB)) != ESP_OK) {
+  esp_spp_cfg_t bt_spp_cfg = BT_SPP_DEFAULT_CONFIG();
+  if ((ret = esp_spp_enhanced_init(&bt_spp_cfg)) != ESP_OK) {
     ESP_LOGE(PS4_TAG, "%s spp init failed: %s\n", __func__, esp_err_to_name(ret));
     return;
   }
