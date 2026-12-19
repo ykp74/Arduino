@@ -22,7 +22,7 @@ int pin_RAddr[2] = { 10, 12 };
 
 const int pin_WE = 4;
 const int pin_RE = 5;
-const int pin_POWER = A6;
+//const int pin_POWER = A6;
 
 #ifdef _NANO
 void DBG(String msg)          { Serial.print(msg); }
@@ -158,6 +158,21 @@ byte Read670( byte addr )
     return ret;
 }
 
+bool Check670(byte addr, byte expected)
+{
+    byte actual = Read670(addr);
+    if (actual == expected) {
+        DBG(".");
+        return true;
+    }
+
+    DBG("\nError at ");   DBGHEX(addr);
+    DBG("expected ");  DBGHEX(expected);
+    DBG("actual ");  DBGHEXLN(actual);
+    //DBGPAUSE();
+    return false;
+}
+
 void setup() {
     // put your setup code here, to run once:
 #ifdef _NANO
@@ -171,18 +186,18 @@ void setup() {
     SerialUSB.println( String(PRODUCT) + String(" ") + String(VERSION) );
 #endif
 
-    pinMode( pin_WE, OUTPUT );
     digitalWrite( pin_WE, HIGH );
+    pinMode( pin_WE, OUTPUT );
     pinMode( pin_WAddr[0], OUTPUT );
     pinMode( pin_WAddr[1], OUTPUT );
 
-    pinMode( pin_RE, OUTPUT );
     digitalWrite( pin_RE, HIGH );
+    pinMode( pin_RE, OUTPUT );
     pinMode( pin_RAddr[0], OUTPUT );
     pinMode( pin_RAddr[1], OUTPUT );
 
-    pinMode( pin_POWER, OUTPUT );
-    digitalWrite( pin_POWER, LOW );
+    //pinMode( pin_POWER, OUTPUT );
+    //digitalWrite( pin_POWER, LOW );
 
     for( int i=0; i<4; i++ ){
         pinMode( pin_WData[i], OUTPUT );
@@ -190,8 +205,11 @@ void setup() {
     }
 }
 
-void loop() {
-    // put your main code here, to run repeatedly:
+void loop() 
+{
+    int errors = 0;
+
+    //Initial read of all addresses to see what is stored in the 670
     DBGLN("PHASE 0");
     
     for(int a=0; a<4; a++){
@@ -200,41 +218,33 @@ void loop() {
         DBG( "add : " );  DBG( a );
         DBG( " data : " );  DBGHEXLN( data );
     }
+    DBGLN("==============================================================");
     DBGPAUSE();
-#if 0
+#if 1
     DBGLN("PHASE 1");
-    // Store and check 2 different values in 4 addresses one address at a time. Total 8 checks for phase 1
-    byte v[2] = { 0x5, 0xa };
-    for( int i=0; i<2; i++ ){
-        for( int a=0; a<4; a++ ){
-            Write670( a, v[i] );            
-            if( Read670(a) != v[i] ) {
-                DBG( "Error at ");
-                DBGHEXLN( a );
-                DBGPAUSE();
-            } else {
-                DBG(".");
-            }
+    // Write and check 4 different values in 4 addresses. Total 8 checks for phase 1
+    const byte patterns[4] = { 0x1, 0x2, 0x4, 0x8 };
+    for (byte addr = 0; addr < 4; ++addr) {
+        Write670(addr, patterns[addr]);
+    }
+    for (byte addr = 0; addr < 4; ++addr) {
+        if (!Check670(addr, patterns[addr])) {
+            ++errors;
         }
     }
 #endif
     DBGLN("\nPHASE 2");
-    // Store and check 16 different values in 4 addresses one address at a time. Total 64 checks for phase 2
-    for( int a=0; a<4; a++ ){
-        for( int d=0; d<16; d++ ){
-            Write670( a, d );
-            if( Read670(a) != d ){
-                DBG( "Error at ");
-                DBGHEX( a );
-                DBG( ", Value = ");
-                DBGHEXLN( d );
-                DBGPAUSE();
-            } else {
-                DBG(".");
+    // Write and check all 16 values in all 4 addresses. Total 64 checks for phase 2
+    for (byte addr = 0; addr < 4; ++addr) {
+        for (byte data = 0; data < 16; ++data) {
+            Write670(addr, data);
+            if (!Check670(addr, data)) {
+                ++errors;
             }
         }
     }
-
-    DBGLN("\nCompleted");
+    DBG("\nErrors: ");  DBGLN(errors);
+    DBGLN("==============================================================");
+    DBGLN(errors == 0 ? "PASS" : "FAIL");
     DBGPAUSE();
 }
